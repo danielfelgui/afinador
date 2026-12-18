@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Afinador</title>
+<meta name="theme-color" content="#000000">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Afinador">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>
+:root{--bg:#000;--wood:#1c1c1e;--bone:#f2f2f2;--dim:#9a9aa0;--ok:#7fd27a;--lo:#f0a64a;--hi:#ef6b5b}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--bone);font:16px/1.4 -apple-system,system-ui,"Segoe UI",Roboto,sans-serif;overscroll-behavior:none}
+body{display:flex;flex-direction:column;align-items:center;padding:calc(env(safe-area-inset-top) + 12px) 16px calc(env(safe-area-inset-bottom) + 16px);user-select:none;-webkit-user-select:none}
+button{font:inherit;border:0;cursor:pointer}
+button:focus-visible{outline:3px solid var(--ok);outline-offset:2px}
+.tabs,.mode{display:flex;background:var(--wood);border-radius:12px;padding:4px}
+.tabs button,.mode button{background:none;color:var(--dim);padding:10px 18px;border-radius:9px;font-size:15px;min-height:44px}
+.tabs button.on,.mode button.on{background:var(--bone);color:var(--bg);font-weight:600}
+.view{display:flex;flex-direction:column;align-items:center;width:100%}
+.view[hidden]{display:none}
+#start{margin:18px 0 4px;background:var(--ok);color:#10200f;font-size:18px;font-weight:700;padding:16px 32px;border-radius:14px;min-height:56px}
+#start[hidden]{display:none}
+.foot{margin-top:auto;padding-top:20px;font-size:13px;color:var(--dim);text-align:center}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+
+<div class="tabs" role="tablist">
+  <button id="tTun" class="on">Afinador</button>
+  <button id="tCho">Acordes</button>
+</div>
+<button id="start">Começar</button>
+
+<!-- ===== AFINADOR ===== -->
+<style>
+.dial{width:min(92vw,420px);aspect-ratio:1/.62;position:relative;margin-top:8px}
+.dial svg{width:100%;height:100%;overflow:visible}
+#needle{transition:transform .12s ease-out;transform-origin:200px 220px}
+.read{text-align:center;margin-top:-6px}
+#note{font-size:clamp(72px,24vw,112px);font-weight:700;line-height:1}
+#note sub{font-size:.3em;font-weight:500;color:var(--dim);vertical-align:baseline;margin-left:2px}
+#info,#cInfo{color:var(--dim);font-size:15px;min-height:1.4em;font-variant-numeric:tabular-nums}
+#hint{font-size:18px;font-weight:600;min-height:1.4em;margin-top:6px}
+.strings{display:flex;gap:8px;margin-top:22px;flex-wrap:wrap;justify-content:center}
+.strings button{width:48px;height:56px;border-radius:12px;background:var(--wood);color:var(--bone);font-size:20px;font-weight:600;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.05}
+.strings button small{font-size:11px;font-weight:500;color:var(--dim)}
+.strings button.sel{background:var(--bone);color:var(--bg)}
+.strings button.sel small{color:var(--bg)}
+.strings button.ok{box-shadow:0 0 0 3px var(--ok)}
+.mode{margin-top:16px}
+</style>
+<section class="view" id="vTun">
+  <div class="dial">
+  <svg viewBox="0 0 400 248" aria-hidden="true">
+    <g id="ticks"></g>
+    <text x="40" y="244" fill="#9a9aa0" font-size="14" text-anchor="middle">−50</text>
+    <text x="360" y="244" fill="#9a9aa0" font-size="14" text-anchor="middle">+50</text>
+    <g id="needle"><line x1="200" y1="220" x2="200" y2="52" stroke="#f2f2f2" stroke-width="4" stroke-linecap="round"/></g>
+    <circle cx="200" cy="220" r="10" fill="#f2f2f2"/>
+  </svg>
+  </div>
+  <div class="read">
+    <div id="note">–</div>
+    <div id="info">Toque em “Começar” e libere o microfone</div>
+    <div id="hint"></div>
+  </div>
+  <div class="strings" id="strings"></div>
+  <div class="mode">
+    <button id="mAuto" class="on">Automático</button>
+    <button id="mMan">Escolher corda</button>
+  </div>
+</section>
+
+<!-- ===== ACORDES ===== -->
+<style>
+.key{width:min(92vw,440px);background:var(--wood);border-radius:18px;padding:12px 14px 14px;margin-top:16px;text-align:center}
+.kLab{font-size:13px;color:var(--dim)}
+#kName{font-size:46px;font-weight:700;line-height:1.05}
+#kName small{font-size:.5em;font-weight:600;color:var(--dim)}
+#kDesc{font-size:15px;color:var(--dim);min-height:1.4em}
+.chips{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;margin-top:12px}
+.chips div{background:var(--bg);border-radius:10px;padding:8px 0 6px;font-weight:700;font-size:22px;line-height:1.1;transition:background .15s;font-family:Georgia,"Times New Roman",serif}
+.chips div small{display:block;font-size:13px;font-weight:600;color:var(--dim);font-family:-apple-system,system-ui,sans-serif;margin-top:2px}
+.chips div.on{background:var(--ok);color:#10200f}
+.chips div.on small{color:#10200f}
+.chord{text-align:center;margin-top:14px;min-height:200px}
+#cDeg{font-family:Georgia,"Times New Roman",serif;font-size:clamp(88px,28vw,140px);font-weight:700;line-height:1;color:var(--ok)}
+#cDeg.out{color:var(--lo)}
+#cName{font-size:34px;font-weight:700;line-height:1.1;margin-top:4px}
+#cName small{font-size:.6em;font-weight:600;color:var(--dim)}
+#cDesc{font-size:16px;color:var(--dim);min-height:1.4em}
+#cDeg.weak,#cName.weak,#cDesc.weak{opacity:.45}
+body.quiz #cName,body.quiz #cDesc,body.quiz .chips div small{visibility:hidden}
+#quiz{margin-top:14px}
+.tempo{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:6px;color:var(--dim);font-size:15px;font-variant-numeric:tabular-nums;min-height:22px}
+#dot{width:12px;height:12px;border-radius:50%;background:#3a3a3c}
+#dot.hit{animation:hit .25s ease-out}
+@keyframes hit{from{background:var(--ok);transform:scale(1.5)}to{background:#3a3a3c;transform:scale(1)}}
+.wheel{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:4px;width:min(92vw,440px);margin-top:26px;align-items:end;height:110px}
+.wheel div{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:4px}
+.wheel i{display:block;width:100%;border-radius:4px 4px 2px 2px;background:#3a3a3c;height:4%;transition:height .12s}
+.wheel i.in{background:var(--bone)}
+.wheel i.root{background:var(--ok)}
+.wheel span{font-size:12px;color:var(--dim)}
+#cNotes{margin-top:14px;font-size:15px;color:var(--dim);min-height:1.4em}
+.src{display:flex;flex-direction:column;align-items:center;gap:8px;margin-top:14px;width:min(92vw,440px)}
+.src .mode{margin-top:0}
+#midiDev{font:inherit;font-size:16px;color:var(--ink,#f2f2f2);background:var(--wood);border:0;border-radius:10px;padding:10px 12px;min-height:44px;width:100%}
+#midiMsg{font-size:14px;color:var(--dim);text-align:center;min-height:1.2em}
+</style>
+<section class="view" id="vCho" hidden>
+  <div class="src">
+    <div class="mode" id="srcSel">
+      <button data-s="mic" class="on">Microfone</button>
+      <button data-s="midi">Teclado MIDI</button>
+    </div>
+    <select id="midiDev" hidden></select>
+    <div id="midiMsg"></div>
+  </div>
+  <div class="key">
+    <div class="kLab">Tom da música</div>
+    <div id="kName">–</div>
+    <div id="kDesc">Ponha uma música para detectar o tom</div>
+    <div class="chips" id="chips"></div>
+  </div>
+  <div class="chord">
+    <div id="cDeg">–</div>
+    <div id="cName"></div>
+    <div id="cDesc"></div>
+    <div id="cInfo">Toque um acorde ou ponha uma música</div>
+    <div class="tempo"><span id="dot"></span><span id="bpm"></span></div>
+  </div>
+  <div class="wheel" id="wheel"></div>
+  <div id="cNotes"></div>
+  <div class="mode" id="quiz">
+    <button data-q="0" class="on">Grau + acorde</button>
+    <button data-q="1">Só graus (treino)</button>
+  </div>
+</section>
+
+<div class="foot" id="foot">Afinação padrão E A D G B E · A4 = 440 Hz<br>Funciona offline depois de aberto uma vez</div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const CN=['C','C#','D','Eb','E','F','F#','G','G#','A','Bb','B'];
+const PT={C:'Dó',D:'Ré',E:'Mi',F:'Fá',G:'Sol',A:'Lá',B:'Si'};
+const ptName=n=>PT[n[0]]+(n[1]==='#'?' sustenido':n[1]==='b'?' bemol':'');
+let ctx,anT,anC,anM,bufT,bufC,bufM,magC,magM,view='tun';
+
+/* ---------- abas ---------- */
+function setView(v){view=v;setTimeout(startVis);$('vTun').hidden=v!=='tun';$('vCho').hidden=v!=='cho';
+  $('tTun').classList.toggle('on',v==='tun');$('tCho').classList.toggle('on',v==='cho');
+  $('foot').innerHTML=v==='tun'?'Afinação padrão E A D G B E · A4 = 440 Hz<br>Funciona offline depois de aberto uma vez':'Reconhece o acorde principal (maior/menor) de violão ou da banda inteira'}
+$('tTun').onclick=()=>setView('tun');$('tCho').onclick=()=>{setView('cho');lastStep=0};
+
+/* ---------- afinador ---------- */
+const STR=[{n:'E',o:2,f:82.41,k:'6ª'},{n:'A',o:2,f:110.00,k:'5ª'},{n:'D',o:3,f:146.83,k:'4ª'},{n:'G',o:3,f:196.00,k:'3ª'},{n:'B',o:3,f:246.94,k:'2ª'},{n:'E',o:4,f:329.63,k:'1ª'}];
+const noteEl=$('note'),info=$('info'),hint=$('hint'),needle=$('needle'),strEl=$('strings');
+let auto=true,sel=0,hist=[],lastHit=0;
+let t='';for(let c=-50;c<=50;c+=5){const a=c*1.4*Math.PI/180,big=c%25===0,r1=big?150:160,r2=172;
+const x1=200+r1*Math.sin(a),y1=220-r1*Math.cos(a),x2=200+r2*Math.sin(a),y2=220-r2*Math.cos(a);
+const col=Math.abs(c)<=5?'#7fd27a':'#48484a';t+=`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${col}" stroke-width="${big?4:2}" stroke-linecap="round"/>`}
+$('ticks').innerHTML=t;
+strEl.innerHTML=STR.map((s,i)=>`<button data-i="${i}"><span>${s.n}</span><small>${s.k}</small></button>`).join('');
+const btns=[...strEl.children];
+function paint(){btns.forEach((b,i)=>b.classList.toggle('sel',!auto&&i===sel));$('mAuto').classList.toggle('on',auto);$('mMan').classList.toggle('on',!auto)}
+strEl.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;sel=+b.dataset.i;auto=false;paint();hist=[];tone(STR[sel].f)});
+$('mAuto').onclick=()=>{auto=true;paint()};$('mMan').onclick=()=>{auto=false;paint()};paint();
+
+function tone(f){if(!ctx)return;const o=ctx.createOscillator(),g=ctx.createGain();o.type='triangle';o.frequency.value=f;
+g.gain.setValueAtTime(0,ctx.currentTime);g.gain.linearRampToValueAtTime(.25,ctx.currentTime+.02);g.gain.exponentialRampToValueAtTime(.001,ctx.currentTime+1.2);
+o.connect(g).connect(ctx.destination);o.start();o.stop(ctx.currentTime+1.25)}
+
+// YIN
+function yin(x,sr){
+  let rms=0;for(let i=0;i<x.length;i++)rms+=x[i]*x[i];rms=Math.sqrt(rms/x.length);if(rms<.008)return -1;
+  const tMin=Math.floor(sr/1000),tMax=Math.floor(sr/65),W=x.length-tMax,d=new Float32Array(tMax+1);
+  for(let tau=1;tau<=tMax;tau++){let s=0;for(let j=0;j<W;j++){const v=x[j]-x[j+tau];s+=v*v}d[tau]=s}
+  let run=0;d[0]=1;for(let tau=1;tau<=tMax;tau++){run+=d[tau];d[tau]=run?d[tau]*tau/run:1}
+  let T=-1;for(let tau=tMin;tau<tMax;tau++){if(d[tau]<.12){while(tau+1<tMax&&d[tau+1]<d[tau])tau++;T=tau;break}}
+  if(T<0){let m=1;for(let tau=tMin;tau<tMax;tau++)if(d[tau]<m){m=d[tau];T=tau}if(m>.25)return -1}
+  const a=d[T-1],b=d[T],c=d[T+1],den=a-2*b+c,p=den?T+.5*(a-c)/den:T;
+  return sr/p}
+
+function showTune(f){
+  const now=performance.now();
+  if(f<0){if(now-lastHit>1500){noteEl.innerHTML='–';info.textContent='Toque uma corda';hint.textContent='';needle.style.transform='rotate(0deg)';btns.forEach(b=>b.classList.remove('ok'))}return}
+  lastHit=now;hist.push(f);if(hist.length>5)hist.shift();
+  const m=[...hist].sort((a,b)=>a-b)[hist.length>>1];
+  if(auto){let best=0,bd=1e9;STR.forEach((s,i)=>{const dd=Math.abs(1200*Math.log2(m/s.f));if(dd<bd){bd=dd;best=i}});sel=best}
+  const s=STR[sel],cents=1200*Math.log2(m/s.f);
+  const midi=Math.round(69+12*Math.log2(m/440)),name=CN[(midi%12+12)%12],oct=Math.floor(midi/12)-1;
+  needle.style.transform=`rotate(${Math.max(-50,Math.min(50,cents))*1.4}deg)`;
+  noteEl.innerHTML=`${s.n}<sub>${s.o}</sub>`;
+  info.textContent=`${m.toFixed(1)} Hz · ${cents>0?'+':''}${cents.toFixed(0)} cents · ouvindo ${name}${oct}`;
+  const ok=Math.abs(cents)<=5;
+  btns.forEach((b,i)=>{b.classList.toggle('ok',ok&&i===sel);b.classList.toggle('sel',!auto&&i===sel)});
+  if(ok){hint.textContent='Afinada ✓';hint.style.color='var(--ok)'}
+  else if(Math.abs(cents)>50){hint.textContent=cents<0?'Muito baixa — aperte bem':'Muito alta — solte bem';hint.style.color=cents<0?'var(--lo)':'var(--hi)'}
+  else{hint.textContent=cents<0?'Baixa — aperte a tarraxa':'Alta — solte a tarraxa';hint.style.color=cents<0?'var(--lo)':'var(--hi)'}
+}
+
+/* ---------- acordes ---------- */
+// ===== MOTOR DE ACORDES (vai inteiro para o app) =====
+// Entrada a cada ~50 ms: magnitudes lineares de dois FFTs (médio e grave).
+// 1) espectro por semitom com compressão e remoção do "chão" de ruído
+// 2) mediana no tempo (tira bateria e ataques curtos)
+// 3) remoção de harmônicos (3º e 5º harmônicos viram 5ª e 3ª falsas)
+// 4) croma do grave (tônica) separado do croma dos médios (acorde)
+// 5) tom da música + pulso (bpm) para decidir quando trocar
+function createEngine(sr,nMid,nBass,opt){
+  const O=Object.assign({hop:50,medN:3,h3:.3,h5:.15,wTri:.7,wBass:.6,wKey:.04,
+    mOn:.12,mOff:.15,pOn:1,pOff:4,full:.3,minTri:.6,
+    wLock:.08,mOut:.03,hmm:1,beta:6,stayOn:.9,stayOff:.995,outW:.35,sw:1.8,mOffL:.3,pOffL:8,beatWin:5},opt||{});
+  const M0=33,M1=88,NM=M1-M0+1; // A1 .. E6
+  function semis(mag,N,lo,hi){ // espectro por semitom (máximo dos bins), comprimido
+    const S=new Float32Array(NM),bin=sr/N;let mx=0;
+    const k0=Math.max(2,Math.floor(lo/bin)),k1=Math.min(mag.length-2,Math.ceil(hi/bin));
+    for(let k=k0;k<=k1;k++)if(mag[k]>mx)mx=mag[k];
+    if(mx<=0)return S;
+    for(let k=k0;k<=k1;k++){const m=69+12*Math.log2(k*bin/440),r=Math.round(m);
+      if(r<M0||r>M1||Math.abs(m-r)>.4)continue;
+      const v=Math.log1p(200*mag[k]/mx);if(v>S[r-M0])S[r-M0]=v}
+    return S}
+  const ring=[];let prevS=null;
+  const onset=[];let frame=0,bpm=0,period=0,phase=0,conf=0;
+  const keyC=new Float32Array(12);
+  const CH=[];for(let r=0;r<12;r++){CH.push({root:r,t:0,iv:[0,4,7]});CH.push({root:r,t:1,iv:[0,3,7]})}
+  let cur=null,cand=-1,candN=0;const bel=new Float64Array(24).fill(1/24);
+  // tom travado pelos acordes ouvidos
+  const ctime=new Float32Array(24),cfast=new Float32Array(24);let locked=-1;
+  const MAJ=[0,5,7],MIN=[2,4,9];
+  const dia=(k)=>{const l=[];for(const d of MAJ)l.push(((k+d)%12)*2);for(const d of MIN)l.push(((k+d)%12)*2+1);return l};
+  function keyFromChords(){
+    const tot=ctime.reduce((a,b)=>a+b,0);if(tot<1.5)return;
+    let best=-1,bs=-1,lockS=0;
+    for(let k=0;k<12;k++){const L=dia(k);let s=0,seen=0;for(const id of L){s+=ctime[id];if(ctime[id]>.4)seen++}
+      const I=ctime[k*2],IV=ctime[((k+5)%12)*2],V=ctime[((k+7)%12)*2],vi=ctime[((k+9)%12)*2+1];
+      s+=.5*I+.25*IV+.25*V+.25*vi;
+      const prim=[I,IV,V,vi].filter(v=>v>.4).length;
+      if(k===locked)lockS=s;
+      if(seen>=3&&prim>=2&&s>bs){bs=s;best=k}}
+    if(best<0)return;
+    if(locked<0){if(bs>tot*.7)locked=best;return}
+    // modulação: olha só os últimos segundos
+    const fs=k=>dia(k).reduce((a,id)=>a+cfast[id],0)+.5*cfast[k*2];
+    let fb=-1,fv=-1;for(let k=0;k<12;k++){const v=fs(k);if(v>fv){fv=v;fb=k}}
+    const ftot=cfast.reduce((a,b)=>a+b,0);
+    if(fb!==locked&&ftot>3&&fv>fs(locked)*1.3&&fv>ftot*.8){locked=fb;for(let i=0;i<24;i++)ctime[i]=cfast[i]}}
+  // pulso: período fracionário + fase acompanhada batida a batida
+  let per=0,perCand=0,perN=0,nextBeat=0,lastBeat=-99,beatNow=false;const oHist=[];
+  const med=(a)=>{const b=[...a].sort((x,y)=>x-y);return b[b.length>>1]};
+  function keyOf(){let best=0,bv=-1;for(let k=0;k<12;k++){let v=0;for(const d of [0,2,4,5,7,9,11])v+=keyC[(k+d)%12];if(v>bv){bv=v;best=k}}return best}
+  const diat=(c,k)=>{const d=((c.root-k)%12+12)%12;return c.t===0?(d===0||d===5||d===7):(d===2||d===4||d===9)};
+  function tempo(){
+    const n=onset.length;if(n<80)return;
+    const o=onset.slice(-120),mu=o.reduce((a,b)=>a+b,0)/o.length,x=o.map(v=>v-mu);
+    let a0=0;for(const v of x)a0+=v*v;if(!a0)return;
+    const lo=Math.round(330/O.hop),hi=Math.round(1000/O.hop),ac=[];
+    for(let L=lo-1;L<=hi+1;L++){let s=0;for(let i=L;i<x.length;i++)s+=x[i]*x[i-L];ac[L]=s/(x.length-L)}
+    let bL=0,bv=-1e9;for(let L=lo;L<=hi;L++){const pri=Math.exp(-.5*(Math.log2(L*O.hop/500)/.7)**2);if(ac[L]*pri>bv){bv=ac[L]*pri;bL=L}}
+    conf=ac[bL]/(a0/x.length);
+    const y0=ac[bL-1],y1=ac[bL],y2=ac[bL+1],den=y0-2*y1+y2,P=den?bL+.5*(y0-y2)/den:bL;
+    if(conf<.15)return;
+    if(!per){per=P;
+      let bp=0,pv=-1;for(let p=0;p<Math.round(P);p++){let s=0;for(let i=o.length-1-p;i>=0;i-=P)s+=o[Math.round(i)]||0;if(s>pv){pv=s;bp=p}}
+      nextBeat=frame-bp+P;while(nextBeat<=frame)nextBeat+=P;return}
+    if(Math.abs(P-per)/per<.08){per=per*.8+P*.2;perN=0}
+    else if(perCand&&Math.abs(P-perCand)/perCand<.05){if(++perN>=3){per=P;perN=0}}
+    else{perCand=P;perN=1}
+    bpm=60000/(per*O.hop)}
+  function pulse(){ // avança a batida prevista e corrige pela batida ouvida
+    beatNow=false;if(!per)return;
+    const o=onset,n=o.length;
+    if(n>=3){const v=o[n-2];if(v>o[n-3]&&v>=o[n-1]){ // pico de ataque no quadro anterior
+      const recent=o.slice(-40),mu=recent.reduce((a,b)=>a+b,0)/recent.length,sd=Math.sqrt(recent.reduce((a,b)=>a+(b-mu)**2,0)/recent.length);
+      if(v>mu+sd){const t=frame-1,prev=nextBeat-per,near=Math.abs(t-prev)<Math.abs(t-nextBeat)?prev:nextBeat,err=t-near;
+        if(Math.abs(err)<per*.25){nextBeat+=err*.25}}}}
+    if(frame>=nextBeat){beatNow=true;lastBeat=frame;nextBeat+=per}}
+  let T=new Float32Array(12),B=new Float32Array(12);
+  const R=()=>({chord:cur,T,B,bpm:per?bpm:0,beat:beatNow,key:locked>=0?locked:(frame>80?keyOf():-1),locked:locked>=0});
+  function step(magMid,magBass,loud,dt){
+    frame++;if(dt>20&&dt<200)O.hop=O.hop*.95+dt*.05; // tempo real entre leituras
+    const Sm=semis(magMid,(magMid.length)*2,110,2600),Sb=semis(magBass,(magBass.length)*2,50,330);
+    const S=new Float32Array(NM);for(let i=0;i<NM;i++){const f=440*2**((i+M0-69)/12);S[i]=f<150?Sb[i]:f<300?Math.max(Sb[i],Sm[i]):Sm[i]}
+    // chão de ruído: mediana local por semitons
+    const F=new Float32Array(NM);for(let i=0;i<NM;i++){const w=[];for(let j=Math.max(0,i-6);j<=Math.min(NM-1,i+6);j++)w.push(S[j]);F[i]=Math.max(0,S[i]-med(w))}
+    // envelope de ataques (para o pulso)
+    let fl=0;if(prevS)for(let i=0;i<NM;i++){const d=S[i]-prevS[i];if(d>0)fl+=d}prevS=S;onset.push(loud?fl:0);if(onset.length>200)onset.shift();
+    if(frame%10===0)tempo();pulse();
+    ring.push(F);if(ring.length>O.medN)ring.shift();
+    const H=new Float32Array(NM);for(let i=0;i<NM;i++)H[i]=med(ring.map(r=>r[i]));
+    // remove harmônicos
+    for(let i=0;i<NM;i++){const v=H[i];if(!v)continue;if(i+19<NM)H[i+19]=Math.max(0,H[i+19]-O.h3*v);if(i+28<NM)H[i+28]=Math.max(0,H[i+28]-O.h5*v)}
+    T=new Float32Array(12);B=new Float32Array(12);
+    for(let i=0;i<NM;i++){const m=i+M0,pc=m%12;
+      if(m<=52)B[pc]+=H[i]*(m<=47?1:.5);
+      if(m>=48&&m<=84)T[pc]+=H[i]}
+    const tn=Math.hypot(...T),bs=B.reduce((a,b)=>a+b,0);
+    if(frame%10===0){for(let i=0;i<24;i++){ctime[i]*=.97;cfast[i]*=.9}keyFromChords()}
+    if(!loud||tn<1e-6)return R();
+    for(let i=0;i<12;i++){T[i]/=tn;keyC[i]=keyC[i]*.997+T[i]*.003}
+    if(bs>0)for(let i=0;i<12;i++)B[i]/=bs;
+    const k=locked>=0?locked:frame>80?keyOf():-1,tmx=Math.max(...T),wk=locked>=0?O.wLock:O.wKey;
+    const score=c=>{let tri=0;for(const i of c.iv)tri+=T[(c.root+i)%12];tri/=Math.sqrt(3);
+      return {tri,s:O.wTri*tri+O.wBass*(B[c.root]+.25*B[(c.root+7)%12])+(k>=0&&diat(c,k)?wk:0)}};
+    let best=null,bsc=null;const scs=CH.map(c=>score(c));CH.forEach((c,j)=>{if(!bsc||scs[j].s>bsc.s){best=c;bsc=scs[j]}});
+    if(O.hmm){ // filtro probabilístico (HMM online)
+      const onB=per?frame-lastBeat<=O.beatWin:true,ps=onB?O.stayOn:O.stayOff;
+      const w=CH.map(c=>k>=0&&!diat(c,k)?O.outW:1),W=w.reduce((a,b)=>a+b,0);let z=0;
+      const mx=bsc.s;
+      for(let j=0;j<24;j++){const pr=ps*bel[j]+(1-ps)*w[j]/W;bel[j]=pr*Math.exp(O.beta*(scs[j].s-mx));z+=bel[j]}
+      for(let j=0;j<24;j++)bel[j]=bel[j]/z+1e-9;
+      let a=0;for(let j=1;j<24;j++)if(bel[j]>bel[a])a=j;
+      const ci=cur?CH.indexOf(cur):-1;
+      const full=CH[a].iv.every(i=>T[(CH[a].root+i)%12]>tmx*.2)||B[CH[a].root]>.3;
+      if(ci<0?(bel[a]>.5&&full):(a!==ci&&bel[a]>bel[ci]*O.sw&&full))cur=CH[a];
+      if(cur)ctime[cur.root*2+cur.t]+=O.hop/1000,cfast[cur.root*2+cur.t]+=O.hop/1000;
+      return R()}
+    if(cur){ctime[cur.root*2+cur.t]+=O.hop/1000;cfast[cur.root*2+cur.t]+=O.hop/1000}
+    if(cur&&best===cur){cand=-1;candN=0;return R()}
+    const id=best.root*2+best.t;if(id===cand)candN++;else{cand=id;candN=1}
+    const onBeat=per?frame-lastBeat<=O.beatWin:true;
+    const out=locked>=0&&!diat(best,locked);
+    const need=onBeat?O.pOn:(locked>=0?O.pOffL:O.pOff),margin=(onBeat?O.mOn:(locked>=0?O.mOffL:O.mOff))+(out?O.mOut:0);
+    const full=best.iv.every(i=>T[(best.root+i)%12]>tmx*O.full)||B[best.root]>.35;
+    const ok=bsc.tri>O.minTri&&full&&candN>=need&&(!cur||bsc.s>score(cur).s+margin);
+    if(ok){cur=best;cand=-1;candN=0}
+    return R()}
+  return {step,key:()=>locked>=0?locked:(frame>80?keyOf():-1),reset(){ctime.fill(0);cfast.fill(0);locked=-1;per=0;cur=null;cand=-1;candN=0;ring.length=0;onset.length=0;keyC.fill(0);frame=0}};
+}
+$('wheel').innerHTML=CN.map(n=>`<div><i></i><span>${n}</span></div>`).join('');
+const bars=[...$('wheel').querySelectorAll('i')];
+let eng=null,shown=null,cLast=0,silentSince=0,lastStep=0;const disp=new Float32Array(12);
+const FLAT=['C','Db','D','Eb','E','F','Gb','G','Ab','A','Bb','B'];
+let K=-1,minor=false,keyRendered='',keyLocked=false;const chist=new Float32Array(24);
+const nm=pc=>(K>=0&&[5,10,3,8,1].includes(K)?FLAT:CN)[pc];
+const DEG_MAJ=[[0,0,'I'],[2,1,'II'],[4,1,'III'],[5,0,'IV'],[7,0,'V'],[9,1,'VI']];
+const DEG_MIN=[[9,1,'I'],[0,0,'III'],[2,1,'IV'],[4,1,'V'],[5,0,'VI'],[7,0,'VII']];
+function renderKey(){
+  const sig=K+'|'+minor+'|'+keyLocked+'|'+(shown?shown.root*2+shown.t:-1);if(sig===keyRendered)return;keyRendered=sig;
+  if(K<0){$('kName').textContent='–';$('kDesc').textContent='Detectando o tom…';$('chips').innerHTML='';return}
+  const tonic=minor?(K+9)%12:K,tn=nm(tonic);
+  $('kName').innerHTML=`${tn}<small>${minor?'m':''}</small>`;
+  $('kDesc').textContent=keyLocked?`${ptName(tn)} ${minor?'menor':'maior'} · acordes do tom`:`Provável ${ptName(tn)} ${minor?'menor':'maior'} · confirmando…`;
+  $('kName').style.opacity=keyLocked?1:.5;
+  $('chips').innerHTML=(minor?DEG_MIN:DEG_MAJ).map(([d,t,g])=>{const pc=(K+d)%12,on=shown&&shown.root===pc&&shown.t===t;
+    return `<div class="${on?'on':''}">${g}<small>${nm(pc)}${t?'m':''}</small></div>`}).join('')}
+// grau de qualquer acorde em relação à tônica (sempre maiúsculo; b/# fora da escala)
+function degree(ch){if(K<0)return null;const tonic=minor?(K+9)%12:K,sc=minor?[0,2,3,5,7,8,10]:[0,2,4,5,7,9,11];
+  const R=['I','II','III','IV','V','VI','VII'],d=((ch.root-tonic)%12+12)%12;let i=sc.indexOf(d),acc='';
+  if(i<0){i=sc.indexOf((d+1)%12);acc='b';if(i<0){i=sc.indexOf((d+11)%12);acc='#'}}
+  const r=R[i];const dia=minor?[[0,1],[2,0],[3,1],[4,1],[5,0],[6,0]]:[[0,0],[1,1],[2,1],[3,0],[4,0],[5,1]];
+  return {txt:acc+r,inKey:!acc&&dia.some(([a,b])=>a===i&&b===ch.t)}}
+function setChordName(ch){const root=nm(ch.root),g=degree(ch);
+  $('cDeg').textContent=g?g.txt:'–';$('cDeg').classList.toggle('out',!!g&&!g.inKey);
+  $('cName').innerHTML=`${root}<small>${ch.t?'m':''}</small>`;
+  $('cDesc').textContent=`${ptName(root)} ${ch.t?'menor':'maior'}`+(g&&!g.inKey?' · fora do tom':'')}
+let quiz=false;try{quiz=localStorage.getItem('afQuiz')==='1'}catch(e){}
+function paintQuiz(){document.body.classList.toggle('quiz',quiz);[...$('quiz').children].forEach(b=>b.classList.toggle('on',(b.dataset.q==='1')===quiz))}
+$('quiz').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;quiz=b.dataset.q==='1';paintQuiz();try{localStorage.setItem('afQuiz',quiz?'1':'0')}catch(e){}});
+paintQuiz();
+function showChordMic(){
+  anT.getFloatTimeDomainData(bufT);let rms=0;for(const v of bufT)rms+=v*v;rms=Math.sqrt(rms/bufT.length);
+  anM.getFloatFrequencyData(bufM);for(let k=0;k<bufM.length;k++)magM[k]=Math.pow(10,bufM[k]/20);
+  anC.getFloatFrequencyData(bufC);for(let k=0;k<bufC.length;k++)magC[k]=Math.pow(10,bufC[k]/20);
+  showChord(magM,magC,rms>.008);
+}
+function showChord(magM,magC,loud){
+  const now=performance.now();
+  const dt=lastStep?now-lastStep:0;lastStep=now;
+  const r=eng.step(magM,magC,loud,dt);
+  for(let i=0;i<12;i++)disp[i]=disp[i]*.5+(loud?r.T[i]:0)*.5;
+  if(!loud){if(!silentSince)silentSince=now;
+    if(shown&&now-silentSince>4000){shown=null;keyRendered='';renderKey();$('cDeg').textContent='–';$('cName').innerHTML='';$('cDesc').textContent='';$('cInfo').textContent='Toque um acorde ou ponha uma música';$('bpm').textContent=''}
+    else if(shown){['cDeg','cName','cDesc'].forEach(i=>$(i).classList.add('weak'))}
+    drawBars();return}
+  silentSince=0;const ch=r.chord;
+  if(ch){['cDeg','cName','cDesc'].forEach(i=>$(i).classList.remove('weak'));
+    if(!shown||shown.root!==ch.root||shown.t!==ch.t){shown=ch;const root=CN[ch.root];
+      setChordName(ch);$('cInfo').textContent=''}}
+  for(let i=0;i<24;i++)chist[i]*=.998;if(ch)chist[ch.root*2+ch.t]+=1;
+  const k=r.key;keyLocked=r.locked;
+  if(k>=0){const vi=chist[((k+9)%12)*2+1],I=chist[k*2],mn=k!==K?vi>I*1.5:(minor?vi>I*.9:vi>I*1.8);if(k!==K||mn!==minor){K=k;minor=mn;if(shown)setChordName(shown)}}
+  renderKey();
+  if(r.bpm){$('bpm').textContent=Math.round(r.bpm)+' bpm';if(r.beat){const d=$('dot');d.classList.remove('hit');void d.offsetWidth;d.classList.add('hit')}}
+  drawBars();
+}
+function drawBars(){const mx=Math.max(...disp)||1;
+  bars.forEach((el,i)=>{el.style.height=Math.max(4,disp[i]/mx*100)+'%';
+    const inC=shown&&shown.iv.some(v=>(shown.root+v)%12===i);el.className=shown&&i===shown.root?'root':inC?'in':''})}
+
+/* ---------- teclado MIDI ---------- */
+// As notas tocadas viram um "espectro" sintético e passam pelo mesmo motor do microfone.
+const MSR=48000,mMid=new Float32Array(4096),mBass=new Float32Array(8192);
+const held=new Map(),sustained=new Map();let pedal=false,midiAcc=null,source='mic',micOn=false;
+try{if(localStorage.getItem('afSrc')==='midi')source='midi'}catch(e){}
+function onMidi(data){const st=data[0]&0xf0,n=data[1],v=data[2];
+  if(st===0x90&&v>0){held.set(n,{v,t:performance.now()});sustained.delete(n)}
+  else if(st===0x80||(st===0x90&&v===0)){const h=held.get(n);held.delete(n);if(pedal&&h)sustained.set(n,h)}
+  else if(st===0xB0&&n===64){pedal=v>=64;if(!pedal)sustained.clear()}}
+window.afMidi=onMidi; // usado nos testes
+const NN=['C','C#','D','Eb','E','F','F#','G','G#','A','Bb','B'];
+function showChordMidi(){
+  mMid.fill(0);mBass.fill(0);const now=performance.now(),act=new Map([...sustained,...held]);
+  for(const [n,{v,t}] of act){const a=v/127*Math.max(.3,Math.exp(-(now-t)/2500));let f=440*2**((n-69)/12);while(f<55)f*=2;
+    const km=Math.round(f/(MSR/8192)),kb=Math.round(f/(MSR/16384));
+    if(km<mMid.length&&a>mMid[km])mMid[km]=a;if(f<340&&kb<mBass.length&&a>mBass[kb])mBass[kb]=a}
+  $('cNotes').textContent=act.size?'Notas: '+[...act.keys()].sort((a,b)=>a-b).map(n=>NN[n%12]+(Math.floor(n/12)-1)).join(' '):'';
+  showChord(mMid,mBass,act.size>0);
+}
+function setSource(s){source=s;try{localStorage.setItem('afSrc',s)}catch(e){}
+  [...$('srcSel').children].forEach(b=>b.classList.toggle('on',b.dataset.s===s));
+  eng=createEngine(s==='midi'?MSR:(ctx?ctx.sampleRate:48000),8192,16384);lastStep=0;shown=null;K=-1;keyRendered='';chist.fill(0);disp.fill(0);
+  $('cDeg').textContent='–';$('cName').innerHTML='';$('cDesc').textContent='';$('bpm').textContent='';$('cNotes').textContent='';renderKey();
+  $('midiDev').hidden=true;
+  if(s==='midi'){$('cInfo').textContent='Toque um acorde no teclado';initMidi()}
+  else{$('midiMsg').textContent='';$('cInfo').textContent=micOn?'Toque um acorde ou ponha uma música':'Toque em “Começar” e libere o microfone'}
+  startVis()}
+function startVis(){$('start').hidden=micOn||(view==='cho'&&source==='midi')}
+async function initMidi(){
+  if(!navigator.requestMIDIAccess){$('midiMsg').textContent='Este navegador não tem MIDI. Use o Chrome ou o Edge no computador (no Safari e no iPhone não funciona).';$('midiDev').hidden=true;return}
+  try{if(!midiAcc){midiAcc=await navigator.requestMIDIAccess();midiAcc.onstatechange=fillMidi}fillMidi()}
+  catch(e){$('midiDev').hidden=true;$('midiMsg').textContent='O navegador bloqueou o MIDI. Clique no cadeado da barra de endereço, permita “Dispositivos MIDI” e recarregue.'}}
+function fillMidi(){if(!midiAcc)return;const ins=[...midiAcc.inputs.values()],sel=$('midiDev'),prev=sel.value;
+  sel.innerHTML=ins.length?'<option value="*">Todos os teclados conectados</option>'+ins.map(i=>`<option value="${i.id.replace(/"/g,'')}"></option>`).join(''):'';
+  ins.forEach((i,j)=>{sel.options[j+1].textContent=i.name||'Teclado MIDI'});
+  if(prev&&[...sel.options].some(o=>o.value===prev))sel.value=prev;
+  $('midiMsg').textContent=ins.length?'':'Nenhum teclado MIDI encontrado. Conecte o teclado que ele aparece aqui.';
+  sel.hidden=source!=='midi'||!ins.length;bindMidi()}
+function bindMidi(){if(!midiAcc)return;const want=$('midiDev').value||'*';
+  for(const i of midiAcc.inputs.values())i.onmidimessage=(want==='*'||i.id===want)?e=>onMidi(e.data):null;
+  held.clear();sustained.clear();pedal=false}
+$('midiDev').onchange=bindMidi;
+$('srcSel').addEventListener('click',e=>{const b=e.target.closest('button');if(b&&b.dataset.s!==source)setSource(b.dataset.s)});
+
+/* ---------- áudio ---------- */
+function loop(){
+  if(view==='tun'){if(anT){anT.getFloatTimeDomainData(bufT);showTune(yin(bufT,ctx.sampleRate))}}
+  else if(source==='midi')showChordMidi();
+  else if(anM)showChordMic();
+  setTimeout(loop,50)}
+
+$('start').onclick=async()=>{
+  try{
+    ctx=new (window.AudioContext||window.webkitAudioContext)();
+    const st=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+    await ctx.resume();
+    const src=ctx.createMediaStreamSource(st),hp=ctx.createBiquadFilter();hp.type='highpass';hp.frequency.value=60;src.connect(hp);
+    anT=ctx.createAnalyser();anT.fftSize=4096;bufT=new Float32Array(anT.fftSize);hp.connect(anT);
+    anC=ctx.createAnalyser();anC.fftSize=16384;anC.smoothingTimeConstant=0;bufC=new Float32Array(anC.frequencyBinCount);magC=new Float32Array(anC.frequencyBinCount);src.connect(anC);
+    anM=ctx.createAnalyser();anM.fftSize=8192;anM.smoothingTimeConstant=0;bufM=new Float32Array(anM.frequencyBinCount);magM=new Float32Array(anM.frequencyBinCount);hp.connect(anM);
+    micOn=true;if(source==='mic')eng=createEngine(ctx.sampleRate,8192,16384);
+    startVis();info.textContent='Toque uma corda';if(source==='mic')$('cInfo').textContent='Toque um acorde ou ponha uma música';
+    try{navigator.wakeLock&&await navigator.wakeLock.request('screen')}catch(e){}
+  }catch(e){info.textContent=$('cInfo').textContent='Não consegui acessar o microfone. Libere em Ajustes → Safari → Microfone.'}
+};
+document.addEventListener('visibilitychange',()=>{if(ctx&&document.visibilityState==='visible')ctx.resume()});
+setSource(source);loop();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>
